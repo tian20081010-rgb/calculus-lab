@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>微积分与无限级数数字孪生实验室</title>
+<style>
+/* ============================================================
+   CSS RESET & GLOBAL — 极简高端学术主题
+   ============================================================ */
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+:root {
+  --bg-deep: #0b0f19;
+  --surface: rgba(15, 23, 42, 0.75);
+  --border: rgba(255,255,255,0.08);
+  --border-hover: rgba(255,255,255,0.14);
+  --text-1: #f8fafc;
+  --text-2: #94a3b8;
+  --text-3: #64748b;
+  --blue: #3b82f6;
+  --blue-dim: rgba(59,130,246,0.15);
+  --green: #10b981;
+  --green-dim: rgba(16,185,129,0.12);
+  --amber: #f59e0b;
+  --red: #ef4444;
+  --font: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'SF Mono', 'JetBrains Mono', 'Menlo', 'Consolas', monospace;
+  --radius: 12px;
+  --canvas-overlay-text: '"f(x)=√x   |   x∈[0,4]   |   绕 X 轴旋转   |   圆盘法逼近"';
+}
+html, body {
+  width:100vw; height:100vh; overflow:hidden;
+  background: var(--bg-deep);
+  font-family: var(--font);
+  color: var(--text-1);
+  -webkit-font-smoothing: antialiased;
+}
+body {
+  display:flex; flex-direction:column;
+  background:
+    radial-gradient(ellipse at 20% 20%, rgba(59,130,246,0.03) 0%, transparent 60%),
+    radial-gradient(ellipse at 80% 80%, rgba(16,185,129,0.02) 0%, transparent 60%),
+    var(--bg-deep);
+}
+
+/* ============================================================
+   TOP BAR
+   ============================================================ */
+#top-bar {
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 24px; gap: 20px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(11,15,25,0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+#top-bar h1 {
+  font-size: 1.05rem; font-weight: 650; letter-spacing: 0.02em;
+  color: var(--text-1); white-space: nowrap;
+}
+.top-right { display:flex; align-items:center; gap:12px; }
+
+/* Module Tabs */
+.module-tabs { display:flex; gap:0; border: 1px solid var(--border); border-radius: 8px; overflow:hidden; }
+.module-tab {
+  padding: 7px 16px; font-size: 0.75rem; font-weight: 550; font-family: var(--font);
+  cursor: pointer; border: none; background: transparent; color: var(--text-3);
+  transition: all 0.25s; white-space: nowrap;
+  border-right: 1px solid var(--border); letter-spacing: 0.02em;
+}
+.module-tab:last-child { border-right: none; }
+.module-tab:hover { color: var(--text-1); background: rgba(255,255,255,0.03); }
+.module-tab.active { background: var(--blue-dim); color: var(--blue); font-weight: 600; }
+
+/* Lang Toggle */
+#lang-toggle {
+  padding: 7px 14px; font-size: 0.73rem; font-weight: 550; font-family: var(--font);
+  cursor: pointer; border: 1px solid var(--border); border-radius: 8px;
+  background: transparent; color: var(--text-2);
+  transition: all 0.25s; display:flex; align-items:center; gap:5px;
+}
+#lang-toggle:hover { border-color: var(--border-hover); color: var(--text-1); }
+
+/* ============================================================
+   MAIN CONTENT — 双栏布局
+   ============================================================ */
+#main-content { flex:1; display:flex; overflow:hidden; min-height:0; }
+
+/* ============================================================
+   LEFT — 画布区域
+   ============================================================ */
+#canvas-col {
+  flex: 0 0 58%; position: relative; overflow: hidden;
+  border-right: 1px solid var(--border); background: var(--bg-deep);
+}
+#canvas-col canvas { display:block; position:absolute; top:0; left:0; width:100%; height:100%; }
+#canvas-3d { z-index:1; }
+#canvas-2d { z-index:2; }
+#canvas-col::after {
+  content: var(--canvas-overlay-text);
+  position: absolute; bottom: 12px; left: 16px; z-index: 10;
+  font-size: 0.68rem; color: var(--text-3); letter-spacing: 0.04em;
+  font-family: var(--font-mono); pointer-events: none;
+}
+
+/* SVG chart strip */
+#chart-strip {
+  flex-shrink: 0; height: 120px;
+  border-top: 1px solid var(--border);
+  background: rgba(11,15,25,0.7);
+  display:flex; align-items:center; padding: 0 20px; gap: 16px;
+}
+#chart-strip svg { display:block; }
+.chart-meta { font-size:0.7rem; color:var(--text-3); }
+.chart-meta .chart-tag { color: var(--blue); font-family:var(--font-mono); font-size:0.72rem; }
+
+/* ============================================================
+   RIGHT — 控制面板
+   ============================================================ */
+#panel-col {
+  flex: 0 0 42%;
+  display: flex; flex-direction: column;
+  overflow-y: auto; overflow-x: hidden;
+  padding: 18px 22px; gap: 14px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.06) transparent;
+}
+#panel-col::-webkit-scrollbar { width:4px; }
+#panel-col::-webkit-scrollbar-track { background:transparent; }
+#panel-col::-webkit-scrollbar-thumb { background:rgba(255,255,255,0.06); border-radius:2px; }
+
+/* ============================================================
+   PANEL CARDS
+   ============================================================ */
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px 18px;
+}
+.card-title { font-size:0.72rem; font-weight:600; color:var(--text-3); letter-spacing:0.04em; margin-bottom:10px; }
+.card-row { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.card-row .label { font-size:0.8rem; font-weight:550; color:var(--text-2); white-space:nowrap; }
+.card-row .value { font-size:1.25rem; font-weight:700; font-family:var(--font-mono); color:var(--blue); }
+
+/* Slider */
+input[type="range"] {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 4px; border-radius: 2px;
+  background: rgba(255,255,255,0.08);
+  outline: none; cursor: pointer; margin-top:4px;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--blue); border: 2px solid rgba(255,255,255,0.2);
+  cursor: pointer; transition: box-shadow 0.2s, transform 0.15s;
+}
+input[type="range"]::-webkit-slider-thumb:hover { box-shadow: 0 0 0 6px var(--blue-dim); }
+input[type="range"]::-webkit-slider-thumb:active { transform: scale(1.2); }
+
+/* Dropdown */
+select {
+  width:100%; padding:8px 12px; font-size:0.8rem; font-family:var(--font);
+  background: rgba(255,255,255,0.04); color: var(--text-1);
+  border: 1px solid var(--border); border-radius: 6px;
+  outline: none; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+}
+select:focus { border-color: var(--blue); }
+
+/* Metrics Grid */
+.metrics-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.metric-cell {
+  background: rgba(255,255,255,0.015); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px 12px;
+  transition: border-color 0.3s;
+}
+.metric-cell:hover { border-color: var(--border-hover); }
+.metric-cell .mc-title { font-size:0.6rem; font-weight:600; color:var(--text-3); letter-spacing:0.04em; }
+.metric-cell .mc-value { font-size:0.95rem; font-weight:650; font-family:var(--font-mono); margin-top:2px; }
+.mc-blue  { color: var(--blue); }
+.mc-green { color: var(--green); }
+.mc-amber { color: var(--amber); }
+.mc-red   { color: var(--red); }
+
+/* Buttons */
+.btn {
+  width:100%; padding:10px 16px; font-size:0.78rem; font-weight:550; font-family:var(--font);
+  border: 1px solid var(--border); border-radius: 8px;
+  background: rgba(255,255,255,0.03); color: var(--text-2); cursor: pointer;
+  transition: all 0.25s; text-align:center; letter-spacing:0.02em;
+}
+.btn:hover { border-color: var(--border-hover); color: var(--text-1); background: rgba(255,255,255,0.05); }
+.btn.primary { border-color: rgba(59,130,246,0.3); color: var(--blue); background: var(--blue-dim); }
+.btn.primary:hover { border-color: var(--blue); background: rgba(59,130,246,0.2); }
+
+/* Text Sections */
+.text-section {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px 18px;
+}
+.text-section .s-title { font-size:0.78rem; font-weight:650; color:var(--text-1); margin-bottom:8px; }
+.text-section .s-body { font-size:0.72rem; line-height:1.7; color:var(--text-2); }
+.text-section .s-body p { margin-bottom:6px; }
+.text-section .s-body p:last-child { margin-bottom:0; }
+.text-section .s-body .hl {
+  display:block; margin:8px 0; padding:10px 12px;
+  background: rgba(59,130,246,0.04); border-left: 2px solid rgba(59,130,246,0.3);
+  border-radius: 0 6px 6px 0; color: var(--text-1); font-size:0.73rem;
+}
+.text-section .s-body strong { color: var(--text-1); font-weight:600; }
+.text-section .s-body em { color: var(--blue); font-style:normal; }
+.text-section .s-body code {
+  font-family: var(--font-mono); font-size:0.74rem; color: var(--blue);
+  background: rgba(59,130,246,0.06); padding:1px 5px; border-radius:3px;
+}
+
+/* Hidden panels */
+.module-panel { display:none; }
+.module-panel.active { display:flex; flex-direction:column; gap:14px; }
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (max-width: 900px) {
+  body { overflow-y:auto; }
+  #main-content { flex-direction:column; }
+  #canvas-col { flex: 0 0 50vh; border-right:none; border-bottom:1px solid var(--border); }
+  #panel-col { flex: 1; overflow-y:visible; }
+  #chart-strip { height:auto; padding:12px; }
+  #top-bar { flex-wrap:wrap; gap:8px; }
+  #top-bar h1 { font-size:0.9rem; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     TOP BAR: Title + Module Tabs + Lang Toggle
+     ============================================================ -->
+<div id="top-bar">
+  <h1 data-i18n="title">微积分与无限级数数字孪生实验室</h1>
+  <div class="top-right">
+    <div class="module-tabs">
+      <button class="module-tab active" data-module="0" data-i18n="tab1">空间定积分</button>
+      <button class="module-tab" data-module="1" data-i18n="tab2">无限级数论</button>
+    </div>
+    <button id="lang-toggle" title="Switch Language">
+      <span>🌐</span> <span id="lang-label">EN</span>
+    </button>
+  </div>
+</div>
+
+<!-- ============================================================
+     MAIN: Canvas + Panel
+     ============================================================ -->
+<div id="main-content">
+
+  <!-- LEFT -->
+  <div id="canvas-col">
+    <canvas id="canvas-3d"></canvas>
+    <canvas id="canvas-2d" style="display:none;"></canvas>
+  </div>
+
+  <!-- RIGHT -->
+  <div id="panel-col">
+
+    <!-- ============== MODULE 1: 空间定积分 ============== -->
+    <div class="module-panel active" id="panel-mod0">
+      <div class="card">
+        <div class="card-title" data-i18n="m1_ctrl_title">圆盘法切片控制</div>
+        <div class="card-row">
+          <span class="label" data-i18n="m1_slider_label">切片数量 N</span>
+          <span class="value" id="m1-slider-val">10</span>
+        </div>
+        <input type="range" id="m1-slider" min="4" max="100" value="10" step="1">
+      </div>
+      <div class="metrics-grid">
+        <div class="metric-cell"><span class="mc-title" data-i18n="m1_metric_approx">逼近体积 V_approx</span><span class="mc-value mc-blue" id="m1-vapprox">--</span></div>
+        <div class="metric-cell"><span class="mc-title" data-i18n="m1_metric_exact">精确体积 V_exact</span><span class="mc-value mc-green">25.1327</span></div>
+        <div class="metric-cell"><span class="mc-title" data-i18n="m1_metric_abs">绝对误差 |ΔV|</span><span class="mc-value mc-amber" id="m1-abserr">--</span></div>
+        <div class="metric-cell"><span class="mc-title" data-i18n="m1_metric_rel">误差百分比 %</span><span class="mc-value mc-red" id="m1-relerr">--</span></div>
+      </div>
+      <button class="btn primary" id="m1-demo-btn" data-i18n="m1_demo_btn">▶ 一键自动演示 (10s)</button>
+      <div class="text-section"><div class="s-title">📖 <span data-i18n="m1_guide_title">快速使用教程</span></div><div class="s-body" data-i18n-html="m1_guide_body"></div></div>
+      <div class="text-section"><div class="s-title">📐 <span data-i18n="m1_math_title">微积分与拓扑收敛公理</span></div><div class="s-body" data-i18n-html="m1_math_body"></div></div>
+      <div class="text-section"><div class="s-title">💼 <span data-i18n="m1_biz_title">量化工业运筹白皮书</span></div><div class="s-body" data-i18n-html="m1_biz_body"></div></div>
+    </div>
+
+    <!-- ============== MODULE 2: 无限级数论 ============== -->
+    <div class="module-panel" id="panel-mod1">
+      <div class="card">
+        <div class="card-title" data-i18n="m2_func_title">函数选择</div>
+        <select id="m2-func-select">
+          <option value="0" data-i18n="m2_func_a">函数 A：f(x) = sin(x)</option>
+          <option value="1" data-i18n="m2_func_b">函数 B：f(x) = 1 / (1 - x)</option>
+        </select>
+      </div>
+      <div class="card">
+        <div class="card-title" data-i18n="m2_order_title">泰勒多项式阶数</div>
+        <div class="card-row">
+          <span class="label" data-i18n="m2_order_label">展开项数 N</span>
+          <span class="value" id="m2-slider-val">3</span>
+        </div>
+        <input type="range" id="m2-slider" min="1" max="15" value="3" step="1">
+      </div>
+      <div class="metrics-grid">
+        <div class="metric-cell"><span class="mc-title" data-i18n="m2_metric_order">当前阶数 N</span><span class="mc-value mc-blue" id="m2-order">3</span></div>
+        <div class="metric-cell"><span class="mc-title" data-i18n="m2_metric_maxerr">最大逼近误差</span><span class="mc-value mc-amber" id="m2-maxerr">--</span></div>
+        <div class="metric-cell"><span class="mc-title" data-i18n="m2_metric_radius">收敛半径</span><span class="mc-value mc-green" id="m2-radius">∞</span></div>
+        <div class="metric-cell"><span class="mc-title" data-i18n="m2_metric_status">收敛状态</span><span class="mc-value mc-green" id="m2-status">全局收敛</span></div>
+      </div>
+      <button class="btn primary" id="m2-demo-btn" data-i18n="m2_demo_btn">▶ 一键自动演示 (10s)</button>
+      <div class="text-section"><div class="s-title">📖 <span data-i18n="m2_guide_title">泰勒级数使用教程</span></div><div class="s-body" data-i18n-html="m2_guide_body"></div></div>
+      <div class="text-section"><div class="s-title">📐 <span data-i18n="m2_math_title">级数收敛公理空间</span></div><div class="s-body" data-i18n-html="m2_math_body"></div></div>
+      <div class="text-section"><div class="s-title">💼 <span data-i18n="m2_biz_title">金融工程与风险量化白皮书</span></div><div class="s-body" data-i18n-html="m2_biz_body"></div></div>
+    </div>
+  </div><!-- /#panel-col -->
+</div><!-- /#main-content -->
+
+<!-- ============================================================
+     SVG ERROR CHART STRIP
+     ============================================================ -->
+<div id="chart-strip">
+  <svg id="error-svg" width="440" height="100" viewBox="0 0 440 100">
+    <defs>
+      <linearGradient id="chartGrad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#10b981"/>
+      </linearGradient>
+    </defs>
+    <line x1="46" y1="8" x2="46" y2="85" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+    <line x1="46" y1="85" x2="430" y2="85" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+    <text x="38" y="12" fill="var(--text-3)" font-size="9" text-anchor="end">100%</text>
+    <text x="38" y="46" fill="var(--text-3)" font-size="9" text-anchor="end">50%</text>
+    <text x="38" y="82" fill="var(--text-3)" font-size="9" text-anchor="end">0%</text>
+    <path id="error-path" d="" fill="none" stroke="url(#chartGrad)" stroke-width="2.5"/>
+    <path id="error-area" d="" fill="rgba(59,130,246,0.06)"/>
+    <g id="crosshair-g">
+      <circle id="ch-dot" cx="0" cy="0" r="4" fill="#f8fafc"/>
+      <line id="ch-v" x1="0" y1="85" x2="0" y2="0" stroke="rgba(255,255,255,0.1)" stroke-width="1" stroke-dasharray="3,3"/>
+      <rect id="ch-tag-bg" x="0" y="0" width="150" height="20" rx="4" fill="rgba(0,0,0,0.85)" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
+      <text id="ch-tag" x="75" y="13" fill="#f8fafc" font-size="10" font-family="var(--font-mono)" text-anchor="middle"></text>
+    </g>
+  </svg>
+  <div class="chart-meta">
+    <div style="font-weight:600;margin-bottom:2px;" data-i18n="chart_title">收敛误差实时追踪</div>
+    <span class="chart-tag" id="chart-tag-text">N=10 | Error=10.00%</span>
+  </div>
+</div>
+
+<!-- ============================================================
+     SCRIPTS
+     ============================================================ -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+<script>
+(function() {
+'use strict';
+
+// ============================================================
+// 🌐 I18N
+// ============================================================
+const TEXT = {
+  zh: {
+    title: '微积分与无限级数数字孪生实验室', tab1: '空间定积分', tab2: '无限级数论',
+    m1_ctrl_title: '圆盘法切片控制', m1_slider_label: '切片数量 N',
+    m1_metric_approx: '逼近体积 V_approx', m1_metric_exact: '精确体积 V_exact',
+    m1_metric_abs: '绝对误差 |ΔV|', m1_metric_rel: '误差百分比 %',
+    m1_demo_btn: '▶ 一键自动演示 (10s)',
+    m1_guide_title: '快速使用教程',
+    m1_guide_body: `<p><strong>1. 旋转与缩放：</strong>在左侧 3D 画布区域，按住鼠标<em>左键拖拽</em>旋转视角，滚动<em>鼠标滚轮</em>缩放模型。按住<em>右键拖拽</em>平移视图。键盘<em>← →</em>微调切片数量。</p><p><strong>2. 调整切片精度：</strong>拖动 <em>"切片数量 N"</em> 滑动条。当 N 从 4 增至 100，观察「厚硬币拼接体」如何逐步蜕变为光滑的「3D 太空舱」。</p><p><strong>3. 观测数据收敛：</strong>误差百分比随 N 增大而迅速归零——这就是微积分中<strong>「极限」</strong>的魅力。</p>`,
+    m1_math_title: '微积分与拓扑收敛公理',
+    m1_math_body: `<p>本模块展示了<strong>定积分的几何意义</strong>——从一维曲线跨越至三维体积。</p><div class="hl">函数 <code>f(x) = √x</code> 在 <code>x ∈ [0, 4]</code> 上绕 X 轴旋转 360°。<br>黎曼左和：<code>V(N) = 8π·(1 − 1/N)</code><br>当 <strong>N → ∞</strong>，<strong>Δx → 0</strong>，黎曼和严格收敛至：<code>∫₀⁴ πx dx = 8π ≈ 25.1327</code></div><p>从<strong>离散拓扑切片</strong>到<strong>连续光滑流形</strong>——这是牛顿与莱布尼茨揭示的宇宙真理，也是有限元分析、CFD 等现代工程数值模拟的数学基石。</p>`,
+    m1_biz_title: '量化工业运筹白皮书',
+    m1_biz_body: `<p><strong>精度边际效益递减法则</strong></p><div class="hl">• N 4→20：误差 25%→5%，高 ROI 区间<br>• N 20→50：误差 5%→2%，稳健优化区间<br>• N 50→100：误差 2%→1%，计算负载翻倍<br><strong>N=50 构成帕累托最优前沿</strong>——在精度、耗时与机器磨损间实现精益均衡。</div><p><strong>工业映射：</strong>N 对应 3D 打印分层分辨率 / CNC 刀具路径插补点数。此收敛框架直接指导<em>制造工艺参数的多目标优化</em>。</p>`,
+    m2_func_title: '目标函数选择', m2_func_a: '函数 A：f(x) = sin(x)', m2_func_b: '函数 B：f(x) = 1 / (1 - x)',
+    m2_order_title: '泰勒多项式阶数控制', m2_order_label: '展开项数 N',
+    m2_metric_order: '当前阶数 N', m2_metric_maxerr: '最大逼近误差', m2_metric_radius: '收敛半径', m2_metric_status: '收敛状态',
+    m2_demo_btn: '▶ 一键自动演示 (10s)',
+    m2_guide_title: '泰勒级数使用教程',
+    m2_guide_body: `<p><strong>1. 选择函数：</strong>通过下拉菜单在 <em>sin(x)</em> 和 <em>1/(1-x)</em> 之间切换。观察不同函数的泰勒展开行为差异。</p><p><strong>2. 调整阶数：</strong>拖动 <em>"展开项数 N"</em> 滑动条。白色细线为原函数，蓝色线为 N 阶泰勒多项式。N 越大，蓝色线在原函数周围扩展得越远。</p><p><strong>3. 观测收敛半径：</strong>对于 <em>1/(1-x)</em>，红色虚线标示收敛边界 <em>|x|=1</em>。多项式仅在收敛半径内逼近原函数——这是复分析中泰勒级数的核心性质。</p>`,
+    m2_math_title: '级数收敛公理空间',
+    m2_math_body: `<p>泰勒级数将光滑函数展开为幂级数，其收敛性取决于函数在复平面上的<strong>解析结构</strong>。</p><div class="hl"><strong>sin(x)：</strong><code>sin(x) = x − x³/3! + x⁵/5! − x⁷/7! + …</code><br>收敛半径 <strong>R = ∞</strong>（整函数），对所有实数 x 收敛。<br><br><strong>1/(1−x)：</strong><code>1/(1−x) = 1 + x + x² + x³ + …</code><br>收敛半径 <strong>R = 1</strong>，仅在 |x| &lt; 1 内收敛。x=1 处存在极点。</div><p>从<strong>多项式逼近</strong>到<strong>解析延拓</strong>——泰勒级数搭建了离散代数与连续分析的桥梁，是现代数值分析（逼近论、谱方法）的核心工具。</p>`,
+    m2_biz_title: '金融工程与风险量化白皮书',
+    m2_biz_body: `<p><strong>泰勒展开在资产定价中的应用</strong></p><div class="hl"><strong>债券久期与凸性风险压力测试：</strong><br>债券价格 P(y) 关于收益率 y 的泰勒展开：<br><code>ΔP/P ≈ −D·Δy + ½·C·(Δy)²</code><br>其中 D = 久期（一阶），C = 凸性（二阶）。<br>高阶项的引入（N≤5）可将 VaR 估计精度从 ±15% 提升至 ±2%。</div><p>在<strong>非线性衍生品定价</strong>（障碍期权、MBS）中，蒙特卡洛模拟的计算成本极高。泰勒展开提供低成本的局部近似，使交易台能够在<em>毫秒级</em>内完成风险敞口重估——这是量化金融工程中<strong>精度换速度</strong>的经典范式。</p>`,
+    chart_title: '收敛误差实时追踪',
+    canvasOverlay0: '"🖱 左键旋转  |  滚轮缩放  |  右键拖拽平移  |  R 重置视角"',
+    canvasOverlay1: '"Taylor Polynomial   |   N terms   |   Blue=Approx   |   White=Target"',
+    consoleReady: '微积分与无限级数数字孪生实验室 — 已就绪',
+  },
+  en: {
+    title: 'Calculus & Infinite Series Digital Twin Lab', tab1: 'Integral', tab2: 'Series',
+    m1_ctrl_title: 'Disk Method Control', m1_slider_label: 'Slice Count N',
+    m1_metric_approx: 'Approx Volume V_approx', m1_metric_exact: 'Exact Volume V_exact',
+    m1_metric_abs: 'Absolute Error |ΔV|', m1_metric_rel: 'Error Percentage %',
+    m1_demo_btn: '▶ Auto Demo (10s)',
+    m1_guide_title: 'Quick Start Guide',
+    m1_guide_body: `<p><strong>1. Orbit &amp; Zoom:</strong> In the left 3D canvas, <em>left-drag</em> to orbit, <em>scroll</em> to zoom, <em>right-drag</em> to pan. Use <em>← →</em> keys to fine-tune slice count.</p><p><strong>2. Adjust Precision:</strong> Drag the <em>"Slice Count N"</em> slider. Watch the "thick coin stack" morph into a smooth "3D capsule" as N grows from 4 to 100.</p><p><strong>3. Observe Convergence:</strong> The error percentage rapidly approaches zero — this is the beauty of <strong>Limits</strong> in calculus.</p>`,
+    m1_math_title: 'Convergence Axioms',
+    m1_math_body: `<p>This module visualizes the <strong>geometric meaning of definite integrals</strong> — a dimensional leap from 1D curves to 3D volumes.</p><div class="hl">Function <code>f(x) = √x</code> revolved about the X-axis on <code>x ∈ [0, 4]</code>.<br>Left Riemann sum: <code>V(N) = 8π·(1 − 1/N)</code><br>As <strong>N → ∞</strong>, <strong>Δx → 0</strong>, the sum converges: <code>∫₀⁴ πx dx = 8π ≈ 25.1327</code></div><p>From <strong>discrete slices</strong> to a <strong>continuous manifold</strong> — the foundation of FEA, CFD, and modern numerical simulation.</p>`,
+    m1_biz_title: 'Industrial Operations Whitepaper',
+    m1_biz_body: `<p><strong>Diminishing Marginal Returns on Precision</strong></p><div class="hl">• N 4→20: Error 25%→5%, high-ROI zone<br>• N 20→50: Error 5%→2%, steady optimization<br>• N 50→100: Error 2%→1%, compute load doubles<br><strong>N=50 defines the Pareto Optimal Frontier</strong> for lean manufacturing.</div><p><strong>Industry Mapping:</strong> N maps to 3D-printing layer resolution / CNC interpolation points. This framework informs <em>multi-objective process optimization</em>.</p>`,
+    m2_func_title: 'Target Function', m2_func_a: 'Function A: f(x) = sin(x)', m2_func_b: 'Function B: f(x) = 1 / (1 - x)',
+    m2_order_title: 'Taylor Polynomial Order', m2_order_label: 'Terms N',
+    m2_metric_order: 'Current Order N', m2_metric_maxerr: 'Max Approx Error', m2_metric_radius: 'Convergence Radius', m2_metric_status: 'Convergence Status',
+    m2_demo_btn: '▶ Auto Demo (10s)',
+    m2_guide_title: 'Taylor Series Guide',
+    m2_guide_body: `<p><strong>1. Select Function:</strong> Toggle between <em>sin(x)</em> and <em>1/(1-x)</em> via the dropdown. Observe different convergence behaviors.</p><p><strong>2. Adjust Order:</strong> Drag the <em>"Terms N"</em> slider. White line = target function; blue line = N-term Taylor polynomial.</p><p><strong>3. Convergence Radius:</strong> For <em>1/(1-x)</em>, red dashed lines mark <em>|x|=1</em>. The polynomial only converges within this radius.</p>`,
+    m2_math_title: 'Series Convergence Axioms',
+    m2_math_body: `<p>Taylor series expand smooth functions into power series; convergence depends on the <strong>analytic structure</strong> in the complex plane.</p><div class="hl"><strong>sin(x):</strong> <code>sin(x) = x − x³/3! + x⁵/5! − …</code><br>Radius <strong>R = ∞</strong> (entire function).<br><br><strong>1/(1−x):</strong> <code>1/(1−x) = 1 + x + x² + …</code><br>Radius <strong>R = 1</strong>; a pole exists at x = 1.</div><p>From <strong>polynomial approximation</strong> to <strong>analytic continuation</strong> — Taylor series bridge discrete algebra and continuous analysis.</p>`,
+    m2_biz_title: 'Financial Engineering Whitepaper',
+    m2_biz_body: `<p><strong>Taylor Expansion in Asset Pricing</strong></p><div class="hl"><strong>Bond Duration &amp; Convexity Stress Testing:</strong><br>Price sensitivity: <code>ΔP/P ≈ −D·Δy + ½·C·(Δy)²</code><br>D = Duration (1st order), C = Convexity (2nd order).<br>Including higher-order terms (N≤5) improves VaR accuracy from ±15% to ±2%.</div><p>In <strong>nonlinear derivatives pricing</strong> (barrier options, MBS), Taylor expansions provide low-cost local approximations, enabling <em>millisecond-level</em> risk reassessment — the classic <strong>precision-for-speed</strong> paradigm in quantitative finance.</p>`,
+    chart_title: 'Convergence Error Tracker',
+    canvasOverlay0: '"🖱 Left-drag orbit  |  Scroll zoom  |  Right-drag pan  |  R reset"',
+    canvasOverlay1: '"Taylor Polynomial   |   N terms   |   Blue=Approx   |   White=Target"',
+    consoleReady: 'Calculus & Infinite Series Digital Twin Lab — Ready',
+  }
+};
+
+let currentLang = localStorage.getItem('twinlab-lang') || 'zh';
+function switchLanguage(lang) {
+  currentLang = lang;
+  localStorage.setItem('twinlab-lang', lang);
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const k = el.getAttribute('data-i18n');
+    if (TEXT[lang][k]) el.textContent = TEXT[lang][k];
+  });
+  document.querySelectorAll('[data-i18n-html]').forEach(el => {
+    const k = el.getAttribute('data-i18n-html');
+    if (TEXT[lang][k]) el.innerHTML = TEXT[lang][k];
+  });
+  document.querySelectorAll('option[data-i18n]').forEach(opt => {
+    const k = opt.getAttribute('data-i18n');
+    if (TEXT[lang][k]) opt.textContent = TEXT[lang][k];
+  });
+  document.getElementById('lang-label').textContent = lang === 'zh' ? 'EN' : '中文';
+  updateCanvasOverlay();
+}
+document.getElementById('lang-toggle').addEventListener('click', () => {
+  switchLanguage(currentLang === 'zh' ? 'en' : 'zh');
+});
+
+function updateCanvasOverlay() {
+  document.documentElement.style.setProperty('--canvas-overlay-text', TEXT[currentLang]['canvasOverlay' + currentModule]);
+}
+
+// ============================================================
+// MODULE SWITCHING
+// ============================================================
+let currentModule = 0;
+const canvas3D = document.getElementById('canvas-3d');
+const canvas2D = document.getElementById('canvas-2d');
+const ctx2D = canvas2D.getContext('2d');
+const moduleTabs = document.querySelectorAll('.module-tab');
+const modulePanels = document.querySelectorAll('.module-panel');
+
+function switchModule(mod) {
+  currentModule = mod;
+  moduleTabs.forEach(t => t.classList.toggle('active', parseInt(t.dataset.module) === mod));
+  modulePanels.forEach(p => p.classList.toggle('active', p.id === 'panel-mod' + mod));
+  if (mod === 0) {
+    canvas3D.style.display = 'block'; canvas2D.style.display = 'none';
+    if (renderer3D) onResize3D();
+    m1NeedsUpdate = true;
+  } else {
+    canvas3D.style.display = 'none'; canvas2D.style.display = 'block';
+    m2NeedsUpdate = true;
+  }
+  updateCanvasOverlay();
+  updateChart();
+}
+moduleTabs.forEach(tab => tab.addEventListener('click', () => switchModule(parseInt(tab.dataset.module))));
+
+// ============================================================
+// SHARED CONSTANTS
+// ============================================================
+const V_EXACT = 8 * Math.PI;
+
+// ============================================================
+// 🌊 SMOOTH ANIMATION ENGINE — 丝滑 lerp 插值核心
+// ============================================================
+const LERP_SPEED = 0.22; // 每帧追逐速度（60fps 下约 180ms 达 95%）
+
+// Module 1 state
+let m1TargetN = 10;    // 滑块目标值
+let m1DisplayN = 10;   // 动画显示值（浮点）
+let m1PrevRounded = 10; // 上一帧取整值，用于判断是否需要重建 3D
+let m1NeedsUpdate = true;
+
+// Module 2 state
+let m2TargetN = 3;
+let m2DisplayN = 3;
+let m2PrevRounded = 3;
+let m2NeedsUpdate = true;
+
+// ============================================================
+// MODULE 1: 3D SOLID OF REVOLUTION ENGINE
+// ============================================================
+let renderer3D = null, scene3D = null, camera3D = null, controls3D = null;
+let diskGroup = null;
+let m1DemoActive = false, m1DemoStart = 0;
+const M1_DEMO_DURATION = 10000;
+
+function initModule1() {
+  const w = canvas3D.parentElement.clientWidth;
+  const h = canvas3D.parentElement.clientHeight;
+  scene3D = new THREE.Scene();
+  scene3D.background = new THREE.Color(0x0b0f19);
+  scene3D.fog = new THREE.FogExp2(0x0b0f19, 0.0002);
+  // Wider FOV + balanced aspect for natural framing
+  camera3D = new THREE.PerspectiveCamera(55, w / Math.max(h, 1), 0.1, 60);
+  // Camera at symmetric 45° angle, properly distanced
+  // Object spans x∈[0,4], centroid at x=8/3≈2.67, radius max=2
+  // Camera offset: dx≈dz for balanced framing
+  camera3D.position.set(6.5, 4.0, 4.5);
+  renderer3D = new THREE.WebGLRenderer({ canvas: canvas3D, antialias: true, alpha: false });
+  renderer3D.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer3D.setSize(w, h);
+  renderer3D.shadowMap.enabled = true;
+  renderer3D.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer3D.outputEncoding = THREE.sRGBEncoding;
+  renderer3D.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer3D.toneMappingExposure = 1.0;
+  controls3D = new THREE.OrbitControls(camera3D, renderer3D.domElement);
+  // Volumetric centroid of the solid: x_cm = 8/3 ≈ 2.667
+  controls3D.target.set(8/3, 0.0, 0);
+  controls3D.enableDamping = true;
+  controls3D.dampingFactor = 0.08;
+  controls3D.enablePan = true;
+  controls3D.panSpeed = 1.0;
+  controls3D.screenSpacePanning = true;
+  controls3D.minDistance = 3; controls3D.maxDistance = 16;
+  controls3D.maxPolarAngle = Math.PI * 0.72;
+  controls3D.update();
+  // Lighting
+  scene3D.add(new THREE.AmbientLight(0x202840, 1.2));
+  const key = new THREE.DirectionalLight(0xf0f4ff, 3.0);
+  key.position.set(10, 8, 6); key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.camera.near = 0.5; key.shadow.camera.far = 40;
+  key.shadow.camera.left = -10; key.shadow.camera.right = 10;
+  key.shadow.camera.top = 8; key.shadow.camera.bottom = -3;
+  key.shadow.bias = -0.00015;
+  scene3D.add(key);
+  scene3D.add(new THREE.DirectionalLight(0x6688bb, 1.0)).position.set(-4, 3, -4);
+  // Ground grid
+  { const sz=16,div=40,half=sz/2,step=sz/div,verts=[];
+    for(let i=0;i<=div;i++){const p=-half+i*step;verts.push(p,-1.5,-half,p,-1.5,half, -half,-1.5,p,half,-1.5,p);}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+    scene3D.add(new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x1a2540,transparent:true,opacity:0.3,depthWrite:false}))); }
+  // X-axis
+  { const a=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,4.6,12),new THREE.MeshStandardMaterial({color:0xef4444,roughness:.5,metalness:.2}));
+    a.rotation.z=Math.PI/2;a.position.set(2,0,0);scene3D.add(a);
+    const c=new THREE.Mesh(new THREE.ConeGeometry(.08,.25,10),a.material);c.rotation.z=-Math.PI/2;c.position.set(4.15,0,0);scene3D.add(c);
+    [0,4].forEach(x=>{const d=new THREE.Mesh(new THREE.SphereGeometry(.06,8,8),new THREE.MeshBasicMaterial({color:0xef4444}));d.position.set(x,0,0);scene3D.add(d);}); }
+  // Curve
+  { const pts=[];for(let i=0;i<=120;i++){const x=(i/120)*4;pts.push(new THREE.Vector3(x,Math.sqrt(Math.max(x,.0001)),0));}
+    scene3D.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x3b82f6,transparent:true,opacity:.5}))); }
+  // Ghost surface
+  { const sl=60,sg=40,vr=[],ix=[],vpr=sg+1;
+    for(let j=0;j<=sl;j++){const x=(j/sl)*4,r=Math.sqrt(Math.max(x,.0005));
+      for(let i=0;i<=sg;i++){const a=(i/sg)*Math.PI*2;vr.push(x,Math.cos(a)*r,Math.sin(a)*r);}}
+    for(let j=0;j<sl;j++)for(let i=0;i<sg;i++){const a=j*vpr+i,b=a+1,c=a+vpr,d=c+1;ix.push(a,b,d,a,d,c);}
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vr,3));geo.setIndex(ix);geo.computeVertexNormals();
+    scene3D.add(new THREE.Mesh(geo,new THREE.MeshPhongMaterial({color:0x1e3a5f,transparent:true,opacity:.07,side:THREE.DoubleSide,depthWrite:false}))); }
+  // Wireframe ideal
+  { const sl=60,sg=40,vr=[],vpr=sg+1,lv=[];
+    for(let j=0;j<=sl;j++){const x=(j/sl)*4,r=Math.sqrt(Math.max(x,.0005));
+      for(let i=0;i<=sg;i++){const a=(i/sg)*Math.PI*2;vr.push(x,Math.cos(a)*r,Math.sin(a)*r);}}
+    for(let j=0;j<=sl;j++)for(let i=0;i<sg;i++){const a=j*vpr+i,b=a+1;lv.push(vr[a*3],vr[a*3+1],vr[a*3+2],vr[b*3],vr[b*3+1],vr[b*3+2]);}
+    for(let i=0;i<=sg;i+=4)for(let j=0;j<sl;j++){const a=j*vpr+i,b=a+vpr;lv.push(vr[a*3],vr[a*3+1],vr[a*3+2],vr[b*3],vr[b*3+1],vr[b*3+2]);}
+    const wGeo=new THREE.BufferGeometry();wGeo.setAttribute('position',new THREE.Float32BufferAttribute(lv,3));
+    scene3D.add(new THREE.LineSegments(wGeo,new THREE.LineBasicMaterial({color:0x223355,transparent:true,opacity:.16,depthWrite:false}))); }
+  // Disk group
+  diskGroup = new THREE.Group(); scene3D.add(diskGroup);
+  updateModule1Disks(m1TargetN);
+}
+
+function clearDisks() {
+  while (diskGroup.children.length > 0) {
+    const c = diskGroup.children[0];
+    if (c.geometry) c.geometry.dispose();
+    if (c.material) { if (Array.isArray(c.material)) c.material.forEach(m=>m.dispose()); else c.material.dispose(); }
+    diskGroup.remove(c);
+  }
+}
+
+function updateModule1Disks(Nfloat) {
+  const N = Math.round(Nfloat);
+  if (N === m1PrevRounded) return;
+  m1PrevRounded = N;
+  clearDisks();
+  const dx = 4 / N;
+  for (let i = 1; i <= N; i++) {
+    const xi = (i-1)*dx, r = Math.sqrt(Math.max(xi, 0.0005));
+    const cx = xi + dx/2;
+    const geo = new THREE.CylinderGeometry(r, r, dx, 40, 1, false);
+    const mat = new THREE.MeshPhongMaterial({ color: 0x0ea5e9, roughness:0.4, metalness:0.1, transparent:true, opacity:0.6, side:THREE.DoubleSide });
+    const m = new THREE.Mesh(geo, mat);
+    m.rotation.z = Math.PI/2; m.position.set(cx, 0, 0);
+    m.castShadow = true; m.receiveShadow = true;
+    diskGroup.add(m);
+    const eg = new THREE.EdgesGeometry(geo, 12);
+    const wf = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color:0xffffff, transparent:true, opacity:0.12, depthTest:true, depthWrite:false }));
+    wf.rotation.z = Math.PI/2; wf.position.copy(m.position);
+    diskGroup.add(wf);
+  }
+  updateModule1UI(N);
+  if (currentModule === 0) updateChart();
+}
+
+function updateModule1UI(N) {
+  const va = V_EXACT * (1 - 1/N);
+  const ae = Math.abs(V_EXACT - va);
+  const re = (ae/V_EXACT)*100;
+  document.getElementById('m1-slider-val').textContent = N;
+  document.getElementById('m1-slider').value = N;
+  document.getElementById('m1-vapprox').textContent = va.toFixed(6);
+  document.getElementById('m1-abserr').textContent = ae.toFixed(6);
+  document.getElementById('m1-relerr').textContent = re.toFixed(2) + '%';
+  const el = document.getElementById('m1-relerr');
+  el.className = 'mc-value ' + (re < 1 ? 'mc-green' : re < 5 ? 'mc-amber' : 'mc-red');
+}
+
+// M1 Slider → sets target, animation loop picks it up
+document.getElementById('m1-slider').addEventListener('input', function() {
+  m1TargetN = parseInt(this.value);
+  m1NeedsUpdate = true;
+});
+
+document.getElementById('m1-demo-btn').addEventListener('click', function() {
+  if (m1DemoActive) return;
+  m1DemoActive = true; m1DemoStart = performance.now();
+  this.textContent = '⏳ ' + (currentLang==='zh'?'演示中...':'Running...');
+});
+
+function updateM1Demo(now) {
+  if (!m1DemoActive) return;
+  const t = Math.min((now - m1DemoStart) / M1_DEMO_DURATION, 1);
+  const eased = t < 0.5 ? 2*t*t : 1 - Math.pow(-2*t+2, 2)/2;
+  m1TargetN = 4 + eased * 96;
+  m1NeedsUpdate = true;
+  if (t >= 1) {
+    m1DemoActive = false;
+    document.getElementById('m1-demo-btn').textContent = TEXT[currentLang].m1_demo_btn;
+  }
+}
+
+// ============================================================
+// MODULE 2: 2D TAYLOR SERIES ENGINE
+// ============================================================
+let m2FuncIdx = 0; // 0=sin, 1=1/(1-x)
+let m2DemoActive = false, m2DemoStart = 0;
+const M2_DEMO_DURATION = 10000;
+
+function factorial(n) { let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; }
+function targetFunc(x) { return m2FuncIdx === 0 ? Math.sin(x) : 1 / (1 - x); }
+
+function taylorTerm(x, n) {
+  if (m2FuncIdx === 0) { const sign = (n%2===0)?1:-1; const exp=2*n+1; return sign*Math.pow(x,exp)/factorial(exp); }
+  return Math.pow(x, n);
+}
+
+// 🌊 Fractional Taylor: 最后一项按小数部分加权，实现丝滑渐入
+function taylorPolyFractional(x, Nfloat) {
+  const Nfloor = Math.floor(Nfloat);
+  const frac = Nfloat - Nfloor;
+  let sum = 0;
+  for (let n = 0; n < Nfloor; n++) sum += taylorTerm(x, n);
+  if (frac > 0.001 && Nfloor < 15) sum += taylorTerm(x, Nfloor) * frac;
+  return sum;
+}
+
+function getPlotDomain() {
+  if (m2FuncIdx === 0) return { xMin: -6.5, xMax: 6.5, yMin: -2.5, yMax: 2.5 };
+  return { xMin: -1.8, xMax: 1.8, yMin: -0.5, yMax: 5.5 };
+}
+
+function update2DCanvas() {
+  const w = canvas2D.parentElement.clientWidth;
+  const h = canvas2D.parentElement.clientHeight;
+  canvas2D.width = w * (window.devicePixelRatio || 1);
+  canvas2D.height = h * (window.devicePixelRatio || 1);
+  canvas2D.style.width = w + 'px';
+  canvas2D.style.height = h + 'px';
+  const ctx = ctx2D;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.scale(window.devicePixelRatio || 1, window.devicePixelRatio || 1);
+
+  const pad = { l: 60, r: 30, t: 30, b: 40 };
+  const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+  const dom = getPlotDomain();
+  function toX(v) { return pad.l + ((v - dom.xMin) / (dom.xMax - dom.xMin)) * pw; }
+  function toY(v) { return pad.t + ((dom.yMax - v) / (dom.yMax - dom.yMin)) * ph; }
+
+  // Background
+  ctx.fillStyle = '#0b0f19'; ctx.fillRect(0, 0, w, h);
+
+  // Grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)'; ctx.lineWidth = 1;
+  const xStep = m2FuncIdx === 0 ? 1 : 0.5;
+  for (let x = Math.ceil(dom.xMin/xStep)*xStep; x <= dom.xMax; x += xStep) {
+    ctx.beginPath(); ctx.moveTo(toX(x), pad.t); ctx.lineTo(toX(x), pad.t+ph); ctx.stroke();
+  }
+  for (let y = Math.ceil(dom.yMin/0.5)*0.5; y <= dom.yMax; y += 0.5) {
+    ctx.beginPath(); ctx.moveTo(pad.l, toY(y)); ctx.lineTo(pad.l+pw, toY(y)); ctx.stroke();
+  }
+
+  // Axes
+  ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.5;
+  if (dom.yMin <= 0 && dom.yMax >= 0) { const y0=toY(0); ctx.beginPath(); ctx.moveTo(pad.l,y0); ctx.lineTo(pad.l+pw,y0); ctx.stroke(); }
+  if (dom.xMin <= 0 && dom.xMax >= 0) { const x0=toX(0); ctx.beginPath(); ctx.moveTo(x0,pad.t); ctx.lineTo(x0,pad.t+ph); ctx.stroke(); }
+
+  // Labels
+  ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.font = '11px -apple-system, sans-serif'; ctx.textAlign = 'center';
+  for (let x = Math.ceil(dom.xMin); x <= dom.xMax; x += (m2FuncIdx===0?2:0.5))
+    if (x !== 0) ctx.fillText(x, toX(x), toY(0) + 16);
+  ctx.textAlign = 'right';
+  for (let y = Math.ceil(dom.yMin); y <= dom.yMax; y += (m2FuncIdx===0?1:1))
+    if (y !== 0) ctx.fillText(y, toX(0) - 6, toY(y) + 4);
+
+  // Target function (white)
+  ctx.strokeStyle = 'rgba(248,250,252,0.55)'; ctx.lineWidth = 1.6; ctx.setLineDash([]);
+  ctx.beginPath();
+  let first = true;
+  for (let px = 0; px <= pw; px += 1) {
+    const x = dom.xMin + (px/pw)*(dom.xMax - dom.xMin);
+    if (m2FuncIdx === 1 && Math.abs(x) >= 0.99 && Math.abs(x) <= 1.01) { first = true; continue; }
+    const y = targetFunc(x);
+    if (!isFinite(y) || Math.abs(y) > dom.yMax*2) { first = true; continue; }
+    const sx = toX(x), sy = toY(Math.max(dom.yMin-1, Math.min(dom.yMax+1, y)));
+    if (first) { ctx.moveTo(sx, sy); first = false; } else ctx.lineTo(sx, sy);
+  }
+  ctx.stroke();
+
+  // Taylor polynomial (blue) — 使用浮点 N，平滑过渡
+  ctx.strokeStyle = '#3b82f6'; ctx.lineWidth = 2.2;
+  ctx.beginPath(); first = true;
+  for (let px = 0; px <= pw; px += 1) {
+    const x = dom.xMin + (px/pw)*(dom.xMax - dom.xMin);
+    if (m2FuncIdx === 1 && Math.abs(x) >= 0.99) { first = true; continue; }
+    const y = taylorPolyFractional(x, m2DisplayN);
+    if (!isFinite(y)) { first = true; continue; }
+    const sy = toY(Math.max(dom.yMin-1, Math.min(dom.yMax+1, y)));
+    if (first) { ctx.moveTo(toX(x), sy); first = false; } else ctx.lineTo(toX(x), sy);
+  }
+  ctx.stroke();
+
+  // Convergence radius (Function B)
+  if (m2FuncIdx === 1) {
+    ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1.2; ctx.setLineDash([6, 4]);
+    [-1, 1].forEach(rx => {
+      const sx = toX(rx);
+      ctx.beginPath(); ctx.moveTo(sx, pad.t); ctx.lineTo(sx, pad.t+ph); ctx.stroke();
+      ctx.fillStyle = '#ef4444'; ctx.font = '10px -apple-system, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(currentLang==='zh'?'收敛边界':'Radius', sx, pad.t - 8);
+    });
+    ctx.setLineDash([]);
+  }
+}
+
+function updateModule2UI() {
+  const displayInt = Math.round(m2DisplayN);
+  document.getElementById('m2-slider-val').textContent = displayInt;
+  document.getElementById('m2-slider').value = displayInt;
+  document.getElementById('m2-order').textContent = displayInt;
+
+  const dom = getPlotDomain();
+  let maxErr = 0;
+  for (let i = 0; i <= 200; i++) {
+    const x = dom.xMin + (i/200)*(dom.xMax - dom.xMin);
+    if (m2FuncIdx === 1 && Math.abs(x) >= 0.98) continue;
+    const tgt = targetFunc(x), apx = taylorPolyFractional(x, m2DisplayN);
+    if (isFinite(tgt) && isFinite(apx)) maxErr = Math.max(maxErr, Math.abs(tgt - apx));
+  }
+  document.getElementById('m2-maxerr').textContent = maxErr.toFixed(5);
+
+  if (m2FuncIdx === 0) {
+    document.getElementById('m2-radius').textContent = '∞';
+    document.getElementById('m2-status').textContent = currentLang==='zh'?'全局收敛':'Global Conv.';
+    document.getElementById('m2-status').className = 'mc-value mc-green';
+  } else {
+    document.getElementById('m2-radius').textContent = '1';
+    document.getElementById('m2-status').textContent = (currentLang==='zh'?'条件收敛':'Cond. Conv.') + ' |x|<1';
+    document.getElementById('m2-status').className = 'mc-value mc-amber';
+  }
+}
+
+// M2 Slider → sets target, animation loop picks it up
+document.getElementById('m2-slider').addEventListener('input', function() {
+  m2TargetN = parseInt(this.value);
+  m2NeedsUpdate = true;
+});
+
+document.getElementById('m2-func-select').addEventListener('change', function() {
+  m2FuncIdx = parseInt(this.value);
+  m2NeedsUpdate = true;
+});
+
+document.getElementById('m2-demo-btn').addEventListener('click', function() {
+  if (m2DemoActive) return;
+  m2DemoActive = true; m2DemoStart = performance.now();
+  this.textContent = '⏳ ' + (currentLang==='zh'?'演示中...':'Running...');
+});
+
+function updateM2Demo(now) {
+  if (!m2DemoActive) return;
+  const t = Math.min((now - m2DemoStart) / M2_DEMO_DURATION, 1);
+  const eased = t < 0.3 ? 3*t*t : 1 - Math.pow(-1.4*t+1.4, 2);
+  m2TargetN = 1 + eased * 14;
+  m2NeedsUpdate = true;
+  if (t >= 1) {
+    m2DemoActive = false;
+    document.getElementById('m2-demo-btn').textContent = TEXT[currentLang].m2_demo_btn;
+  }
+}
+
+// ============================================================
+// SVG ERROR CHART
+// ============================================================
+const CHART_MARGIN = { l: 46, r: 10, t: 8, b: 15 };
+function chartW() { return 440 - CHART_MARGIN.l - CHART_MARGIN.r; }
+function chartH() { return 100 - CHART_MARGIN.t - CHART_MARGIN.b; }
+
+function updateChart() {
+  const errorPath = document.getElementById('error-path');
+  const errorArea = document.getElementById('error-area');
+  const cw = chartW(), ch = chartH();
+
+  let maxN, errors;
+  if (currentModule === 0) {
+    maxN = 100; errors = [];
+    for (let n = 1; n <= maxN; n++) errors.push((Math.abs(V_EXACT - V_EXACT*(1-1/n))/V_EXACT)*100);
+  } else {
+    maxN = 15; errors = [];
+    const dom = getPlotDomain();
+    for (let n = 1; n <= maxN; n++) {
+      let maxErr = 0;
+      for (let i = 0; i <= 100; i++) {
+        const x = dom.xMin + (i/100)*(dom.xMax - dom.xMin);
+        if (m2FuncIdx===1 && Math.abs(x)>=0.98) continue;
+        const tgt=targetFunc(x), apx=taylorPolyFractional(x, Math.min(n,15));
+        if (isFinite(tgt)&&isFinite(apx)) maxErr=Math.max(maxErr, Math.abs(tgt-apx));
+      }
+      errors.push(Math.min(100, (maxErr/(m2FuncIdx===0?1:5))*100));
+    }
+  }
+
+  let pathD='', areaD='';
+  for (let i=0; i<errors.length; i++) {
+    const x = CHART_MARGIN.l + ((i+1)/maxN)*cw;
+    const y = CHART_MARGIN.t + (1 - errors[i]/100)*ch;
+    pathD += (i===0?'M':'L') + ` ${x} ${y}`;
+    areaD += (i===0?'M':'L') + ` ${x} ${y}`;
+  }
+  areaD += ` L ${CHART_MARGIN.l+cw} ${CHART_MARGIN.t+ch} L ${CHART_MARGIN.l} ${CHART_MARGIN.t+ch} Z`;
+  errorPath.setAttribute('d', pathD);
+  errorArea.setAttribute('d', areaD);
+
+  // Crosshair — 使用浮点 displayN 实现平滑追踪
+  const activeN = currentModule === 0 ? m1DisplayN : m2DisplayN;
+  const activeIdx = Math.min(Math.max(0, Math.round(activeN) - 1), errors.length - 1);
+  const activeErr = errors[activeIdx];
+  const cx = CHART_MARGIN.l + ((activeIdx+1)/maxN)*cw;
+  const cy = CHART_MARGIN.t + (1 - activeErr/100)*ch;
+
+  document.getElementById('ch-dot').setAttribute('cx', cx);
+  document.getElementById('ch-dot').setAttribute('cy', cy);
+  document.getElementById('ch-v').setAttribute('x1', cx); document.getElementById('ch-v').setAttribute('x2', cx);
+  document.getElementById('ch-v').setAttribute('y1', CHART_MARGIN.t+ch); document.getElementById('ch-v').setAttribute('y2', cy-6);
+  const tagX = cx > 280 ? cx - 155 : cx + 8;
+  const tagY = Math.max(2, cy - 28);
+  document.getElementById('ch-tag-bg').setAttribute('x', tagX);
+  document.getElementById('ch-tag-bg').setAttribute('y', tagY);
+  document.getElementById('ch-tag').setAttribute('x', tagX + 75);
+  document.getElementById('ch-tag').setAttribute('y', tagY + 13);
+  document.getElementById('ch-tag').textContent = `N=${Math.round(activeN)} | ${activeErr.toFixed(2)}%`;
+  document.getElementById('chart-tag-text').textContent = `N=${Math.round(activeN)} | Error=${activeErr.toFixed(2)}%`;
+}
+
+// ============================================================
+// RESIZE — ResizeObserver 精确追踪画布容器尺寸
+// ============================================================
+function onResize3D() {
+  const w = canvas3D.parentElement.clientWidth;
+  const h = canvas3D.parentElement.clientHeight;
+  if (w <= 0 || h <= 0) return;
+  if (camera3D) { camera3D.aspect = w / h; camera3D.updateProjectionMatrix(); }
+  if (renderer3D) { renderer3D.setSize(w, h); }
+}
+function onResize2D() {
+  if (currentModule === 1) update2DCanvas();
+}
+if (window.ResizeObserver) {
+  new ResizeObserver(() => { onResize3D(); onResize2D(); }).observe(canvas3D.parentElement);
+}
+window.addEventListener('resize', () => { onResize3D(); onResize2D(); });
+
+// ============================================================
+// KEYBOARD — 微调 target，动画自动丝滑过渡
+// ============================================================
+window.addEventListener('keydown', function(e) {
+  if (e.key === 'ArrowRight') {
+    if (currentModule === 0 && !m1DemoActive && m1TargetN < 100) { m1TargetN++; m1NeedsUpdate = true; }
+    else if (currentModule === 1 && !m2DemoActive && m2TargetN < 15) { m2TargetN++; m2NeedsUpdate = true; }
+  } else if (e.key === 'ArrowLeft') {
+    if (currentModule === 0 && !m1DemoActive && m1TargetN > 4) { m1TargetN--; m1NeedsUpdate = true; }
+    else if (currentModule === 1 && !m2DemoActive && m2TargetN > 1) { m2TargetN--; m2NeedsUpdate = true; }
+  } else if (e.key === 'r' || e.key === 'R') {
+    if (currentModule === 0 && camera3D && controls3D) {
+      camera3D.position.set(6.5, 4.0, 4.5);
+      controls3D.target.set(8/3, 0.0, 0);
+      controls3D.update();
+    }
+  }
+});
+
+// ============================================================
+// 🌊 ANIMATION LOOP — 核心 lerp 引擎
+// ============================================================
+function animate(timestamp) {
+  requestAnimationFrame(animate);
+
+  // Module 1: lerp displayN → targetN, rebuild 3D only when rounded value changes
+  if (currentModule === 0 || m1NeedsUpdate) {
+    if (Math.abs(m1DisplayN - m1TargetN) > 0.05) {
+      m1DisplayN += (m1TargetN - m1DisplayN) * LERP_SPEED;
+      m1NeedsUpdate = true;
+    } else if (Math.abs(m1DisplayN - m1TargetN) > 0.001) {
+      m1DisplayN = m1TargetN;
+      m1NeedsUpdate = true;
+    }
+    if (m1NeedsUpdate) {
+      updateModule1Disks(m1DisplayN);
+      updateChart();
+      m1NeedsUpdate = (Math.abs(m1DisplayN - m1TargetN) > 0.001);
+    }
+  }
+
+  // Module 2: lerp displayN → targetN, re-render 2D canvas each frame during transition
+  if (currentModule === 1 || m2NeedsUpdate) {
+    if (Math.abs(m2DisplayN - m2TargetN) > 0.02) {
+      m2DisplayN += (m2TargetN - m2DisplayN) * LERP_SPEED;
+      m2NeedsUpdate = true;
+    } else if (Math.abs(m2DisplayN - m2TargetN) > 0.001) {
+      m2DisplayN = m2TargetN;
+      m2NeedsUpdate = true;
+    }
+    if (m2NeedsUpdate && currentModule === 1) {
+      update2DCanvas();
+      updateModule2UI();
+      updateChart();
+      m2NeedsUpdate = (Math.abs(m2DisplayN - m2TargetN) > 0.001);
+    }
+  }
+
+  // 3D render
+  if (currentModule === 0 && renderer3D) {
+    controls3D.update();
+    renderer3D.render(scene3D, camera3D);
+    if (m1DemoActive) updateM1Demo(timestamp);
+  }
+  // M2 demo (independent of canvas rendering)
+  if (currentModule === 1 && m2DemoActive) updateM2Demo(timestamp);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+function init() {
+  initModule1();
+  switchLanguage(currentLang);
+  switchModule(0);
+  updateChart();
+  // Triple rAF ensures flex layout fully resolved before first render
+  requestAnimationFrame(() => {
+    onResize3D();
+    requestAnimationFrame(() => {
+      onResize3D();
+      requestAnimationFrame(animate);
+    });
+  });
+  console.log(TEXT[currentLang].consoleReady);
+}
+init();
+
+})();
+</script>
+
+</body>
+</html>
